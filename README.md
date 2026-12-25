@@ -160,16 +160,16 @@ cp .env.example .env
 #   and the two *_PRIVATE_KEY values (kept out of git by .gitignore)
 
 # 3. Read-only preflight — no keys, no funds move
-node payments/diagnostics/balance-check.mjs      # gas + USDC.e balance
-node payments/diagnostics/gas-check.mjs          # can we afford the txs?
-node payments/diagnostics/merchant-check.mjs     # merchant listed & USDC.e-ready?
+node --env-file=.env payments/diagnostics/balance-check.mjs      # gas + USDC.e balance
+node --env-file=.env payments/diagnostics/gas-check.mjs          # can we afford the txs?
+node --env-file=.env payments/diagnostics/merchant-check.mjs     # merchant listed & USDC.e-ready?
 
 # 4. Dry run the session payment (creates an order, sends NOTHING)
-node payments/session/pay-session.mjs
+node --env-file=.env payments/session/pay-session.mjs
 
 # 5. Execute for real (moves 1 USDC.e). Requires --confirm AND, above the
 #    spend cap, an interactive "CONFIRM PAYMENT" typed at the prompt.
-node payments/session/pay-session.mjs --confirm
+node --env-file=.env payments/session/pay-session.mjs --confirm
 ```
 
 Every money-moving script is **dry-run by default** and refuses to run if the derived

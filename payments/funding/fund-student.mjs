@@ -1,7 +1,8 @@
 // fund-student.mjs — MOVES REAL FUNDS. Dry-run unless you pass --confirm.
 import { ethers } from "ethers";
+import { assertRpcFresh, RPC_URL } from "../lib/rpc-freshness.mjs";
 
-const RPC   = "https://rpc.goat.network";
+const RPC   = RPC_URL;
 const CHAIN = 2345n;
 const USDC  = "0x3022b87ac063DE95b1570F46f5e470F8B53112D8";
 
@@ -25,6 +26,7 @@ const usdc     = new ethers.Contract(USDC, ERC20, walletA);
 // ---- GUARDS: fail loudly before touching money ----
 const net = await provider.getNetwork();
 if (net.chainId !== CHAIN) throw new Error(`WRONG CHAIN: ${net.chainId} (want ${CHAIN})`);
+await assertRpcFresh(provider);  // refuse stale state before reading balances
 
 // This is the guard that saves you: proves WALLET_PRIVATE_KEY is A's key, not B's.
 if (walletA.address.toLowerCase() !== ADDR_A.toLowerCase())

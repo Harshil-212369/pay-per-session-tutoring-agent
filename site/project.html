@@ -199,9 +199,9 @@ client.<span class="b">getOrderProof</span>(order.orderId)                <span 
         <div class="card">
           <h3>As a developer</h3>
           <p style="margin-bottom:10px;">Clone the repo, <span class="mono">npm install</span>, copy <span class="mono">.env.example</span> → <span class="mono">.env</span>, and run the read-only preflight before anything moves funds:</p>
-          <div class="code">node payments/diagnostics/<span class="b">balance-check</span>.mjs
-node payments/diagnostics/<span class="b">merchant-check</span>.mjs
-node payments/session/<span class="b">pay-session</span>.mjs      <span class="c"># dry run</span></div>
+          <div class="code">node --env-file=.env payments/diagnostics/<span class="b">balance-check</span>.mjs
+node --env-file=.env payments/diagnostics/<span class="b">merchant-check</span>.mjs
+node --env-file=.env payments/session/<span class="b">pay-session</span>.mjs      <span class="c"># dry run</span></div>
         </div>
       </div>
     </div>
