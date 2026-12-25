@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # scan-secrets.sh — pre-push guard.
 # Scans the working tree for anything that looks like a private key:
-# a 0x-prefixed 64-hex-char string (32 bytes). 20-byte addresses (40 hex)
+# a 64-hex-char string (32 bytes), with or without 0x. 20-byte addresses (40 hex)
 # and known-public tx hashes are reported separately, not treated as secrets.
 #
 # Exit 1 if a candidate secret is found. Run before every push.
@@ -23,31 +23,33 @@ ALLOWLIST_HASHES=(
   'a81799f4a3a376384c955d8cecd819ab2ea4feda567588f9ff5f0eff1b2d48ce'  # blk 14620856, Agora #82 -> Aitch #77
 )
 
-PATTERN='0x[0-9a-fA-F]{64}'
+# With or without 0x: ethers accepts both. Bare matches must be exactly 64 characters.
+PATTERN='0x[0-9a-fA-F]{64}|(^|[^0-9a-fA-F])[0-9a-fA-F]{64}([^0-9a-fA-F]|$)'
 
-echo "Scanning $ROOT for 0x-prefixed 64-hex-char strings…"
+echo "Scanning $ROOT for 64-hex-char strings…"
 
 if command -v rg >/dev/null 2>&1; then
-  HITS="$(rg -n --no-heading "${EXCLUDES[@]}" "$PATTERN" . || true)"
+  HITS="$(rg -n --hidden --no-heading "${EXCLUDES[@]}" "$PATTERN" . || true)"
 else
   HITS="$(grep -rInE "$PATTERN" . \
     --exclude-dir=node_modules --exclude-dir=.git \
     --exclude-dir=forClaudeCode --exclude-dir=old || true)"
 fi
 
-# Drop allowlisted public hashes.
+# Blank out allowlisted public hashes, then re-test each line, so that a key sharing a
+# line with a public hash is still reported.
 FILTERED="$HITS"
 for h in "${ALLOWLIST_HASHES[@]}"; do
-  FILTERED="$(printf '%s
-' "$FILTERED" | grep -v "$h" || true)"
+  FILTERED="${FILTERED//$h/<public-hash>}"
 done
+FILTERED="$(printf '%s\n' "$FILTERED" | grep -E "$PATTERN" || true)"
 
 if [ -n "${FILTERED//[$'\t\r\n ']/}" ]; then
   echo
   echo "!! POTENTIAL SECRET(S) FOUND — DO NOT PUSH:"
   printf '%s\n' "$FILTERED"
   echo
-  echo "Each line above contains a 0x + 64-hex string that is not on the public allowlist."
+  echo "Each line above contains a 64-hex string that is not on the public allowlist."
   echo "If it is a private key, remove it and rotate the key. STOP."
   exit 1
 fi

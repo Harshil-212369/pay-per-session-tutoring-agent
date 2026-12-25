@@ -20,7 +20,7 @@ repo and how to turn on GitHub's server-side protections.
 - **Never commit:** **private keys** (0x + 64 hex / 32 bytes), seed phrases, API keys, API
   secrets, `rclone.conf`, `.pem`/`.key` files, or vault contents.
 
-The distinction the scanner keys on: a **64-hex** `0x` string is private-key-shaped. A
+The distinction the scanner keys on: a **64-hex** string, with or without `0x`, is private-key-shaped. A
 40-hex address is not.
 
 ## `.gitignore` coverage
@@ -41,7 +41,7 @@ bash scripts/scan-secrets.sh
 ```
 
 It scans the working tree (excluding `node_modules/`, `.git/`, `forClaudeCode/`, `old/`)
-for any `0x`-prefixed 64-hex string and exits non-zero if it finds one. The one public
+for any 64-hex string, with or without `0x`, and exits non-zero if it finds one. The one public
 settlement tx hash is explicitly allowlisted so a legitimately-public value doesn't block
 the push. Any other hit is treated as a potential private key: **stop, remove it, and
 rotate the key.**

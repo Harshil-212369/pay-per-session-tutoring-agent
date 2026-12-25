@@ -135,7 +135,7 @@ export async function mockX402(opts = {}) {
       created.push(order);
       return json(402, {
         order_id: "order-1", flow: "ERC20_DIRECT", token_symbol: "USDC",
-        accepts: [{ network: `eip155:${CHAIN}`, asset: USDC, payTo: o.payTo, amount: order.amount_wei }],
+        accepts: [{ network: `eip155:${CHAIN}`, asset: USDC, payTo: o.payTo, amount: o.amount ?? order.amount_wei }],
         extensions: { goatx402: { destinationChain: `eip155:${CHAIN}`, expiresAt: now() + o.expiresIn } },
       });
     }

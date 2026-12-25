@@ -217,7 +217,7 @@ No private key, seed phrase, API key, or secret lives in this repo — in code, 
 tree, or in history. All money-moving scripts read secrets from `process.env` only.
 
 - **`.env` is gitignored**; only `.env.example` (placeholders) is committed.
-- **Pre-push scan:** `bash scripts/scan-secrets.sh` flags any `0x`-prefixed 64-hex
+- **Pre-push scan:** `bash scripts/scan-secrets.sh` flags any 64-hex (with or without `0x`)
   string (private-key shape). The public settlement tx hash is explicitly allowlisted.
 - **CI** runs the same scan with `permissions: { contents: read }` and never uses
   `pull_request_target`.

@@ -95,3 +95,12 @@ test("BUG-16: check-order shows the settled status and stops if the proof does n
   assert.equal(r.code, 1);
   assert.match(r.out, /status → PAYMENT_CONFIRMED/);
 });
+
+for (const status of ["CHECKOUT_VERIFIED", "EXPIRED", "CANCELLED"]) {
+  test(`SEC: check-order never claims a transfer happened for an unpaid ${status} order`, async (t) => {
+    const r = await check(t, "check-order", { args: ["order-1"], api: { statuses: [status] }, scale: 300 });
+    assert.doesNotMatch(r.out, /transfer still succeeded|Transfer is on-chain|not a payment failure/);
+    assert.match(r.out, /tx hash/);
+    assert.equal(r.code, 1);
+  });
+}

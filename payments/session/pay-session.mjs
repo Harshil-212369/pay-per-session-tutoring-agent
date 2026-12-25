@@ -30,6 +30,9 @@ const usd = (w) => ethers.formatUnits(w, 6);
 for (const [k, v] of Object.entries({ STUDENT_PRIVATE_KEY: KEY_B, STUDENT_ADDRESS: ADDR_B, AGENT_ADDRESS: ADDR_A, GOATX402_MERCHANT_ID: MERCHANT, GOATX402_API_KEY: process.env.GOATX402_API_KEY, GOATX402_API_SECRET: process.env.GOATX402_API_SECRET }))
   if (!v) throw new Error(`Missing env: ${k}`);
 
+// Check the shape first: ethers includes a malformed key's value in its error.
+if (!/^(0x)?[0-9a-fA-F]{64}$/.test(KEY_B)) throw new Error("STUDENT_PRIVATE_KEY is not a 32-byte hex key (value not shown).");
+
 const provider = new ethers.JsonRpcProvider(RPC, CHAIN);
 await assertRpcFresh(provider);  // refuse stale state before reading balances
 const walletB  = new ethers.Wallet(KEY_B, provider);
@@ -91,6 +94,9 @@ if (order.flow !== "ERC20_DIRECT")
 if (order.payToAddress.toLowerCase() !== ADDR_A.toLowerCase())
   throw new Error(`payToAddress ${order.payToAddress} != AGENT_ADDRESS ${ADDR_A}. Merchant receiving address is wrong. STOP.`);
 
+if (String(order.amountWei) !== AMOUNT_WEI)
+  throw new Error(`order amount ${order.amountWei} != requested ${AMOUNT_WEI}. STOP.`);
+
 // ───────── GUARDRAIL: two-tier confirmation ─────────
 const overCap = BigInt(AMOUNT_WEI) > AUTO_CAP_WEI;
 console.log(`\nspend cap: ${usd(AUTO_CAP_WEI)} USDC.e — this order is ${overCap ? "ABOVE cap → human confirmation required" : "below cap → autonomous"}`);
@@ -150,7 +156,7 @@ async function waitForSettlement(orderId) {
 let txHash = null; // set once the node accepts the transfer; decides what is safe to advise below
 try {
   console.log("\n[1/3] sending on-chain transfer…");
-  const tx = await usdc.transfer(order.payToAddress, BigInt(order.amountWei));
+  const tx = await usdc.transfer(order.payToAddress, BigInt(AMOUNT_WEI));
   txHash = tx.hash;
   console.log(`      ${tx.hash}`);
   const rc = await tx.wait(1, TIMEOUT_MS);

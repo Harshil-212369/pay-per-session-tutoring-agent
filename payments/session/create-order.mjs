@@ -36,7 +36,7 @@ if (!FROM) throw new Error("Payer address required: node create-order.mjs 0x<pay
 // isAddress also verifies the EIP-55 checksum, which catches a mistyped mixed-case address.
 if (!/^0x[a-fA-F0-9]{40}$/.test(FROM) || !ethers.isAddress(FROM)) throw new Error(`Not a valid address: ${FROM}`);
 if (FROM.toLowerCase() === WALLET_A.toLowerCase()) throw new Error("Payer equals merchant. A merchant cannot buy from itself. STOP.");
-if (!/^\d+$/.test(AMOUNT)) throw new Error(`amountWei must be a whole number of base units (1000000 = 1 USDC.e), got: ${AMOUNT}`);
+if (!/^[1-9]\d*$/.test(AMOUNT)) throw new Error(`amountWei must be a positive whole number of base units (1000000 = 1 USDC.e), got: ${AMOUNT}`);
 
 const client = new GoatX402Client({
   baseUrl:   BASE_URL,
@@ -66,6 +66,8 @@ const order = await client.createOrder({
   amountWei:     AMOUNT,
 });
 
+if (String(order.amountWei) !== AMOUNT)
+  throw new Error(`order amount ${order.amountWei} != requested ${AMOUNT}. DO NOT SEND THIS TO THE PAYER.`);
 // The payer sends to payToAddress. If that is not wallet A, the money goes elsewhere.
 if (order.payToAddress.toLowerCase() !== WALLET_A.toLowerCase())
   throw new Error(`payTo is ${order.payToAddress}, expected ${WALLET_A}. DO NOT SEND THIS TO THE PAYER.`);

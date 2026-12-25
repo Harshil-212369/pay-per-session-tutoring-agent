@@ -19,6 +19,9 @@ const ADDR_A = process.env.AGENT_ADDRESS;
 const ADDR_B = process.env.STUDENT_ADDRESS;
 if (!KEY_A || !ADDR_A || !ADDR_B) throw new Error("Missing env: WALLET_PRIVATE_KEY / AGENT_ADDRESS / STUDENT_ADDRESS");
 
+// Check the shape first: ethers includes a malformed key's value in its error.
+if (!/^(0x)?[0-9a-fA-F]{64}$/.test(KEY_A)) throw new Error("WALLET_PRIVATE_KEY is not a 32-byte hex key (value not shown).");
+
 const provider = new ethers.JsonRpcProvider(RPC, Number(CHAIN));
 const walletA  = new ethers.Wallet(KEY_A, provider);
 const usdc     = new ethers.Contract(USDC, ERC20, walletA);

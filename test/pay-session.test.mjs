@@ -97,3 +97,10 @@ test("BUG-08: a decimals() mismatch stops before an order is created", async (t)
   assert.equal(r.api.created.length, 0);
   assert.match(r.out, /decimals/);
 });
+
+test("SEC: an order amount that differs from the requested amount is never paid", async (t) => {
+  const r = await pay(t, { api: { amount: "5000000" } });
+  assert.equal(r.rpc.sent.length, 0, "signed an amount the user did not confirm");
+  assert.equal(r.code, 1);
+  assert.match(r.out, /order amount 5000000/);
+});

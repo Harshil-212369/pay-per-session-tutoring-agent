@@ -65,13 +65,15 @@ while (Date.now() - t0 < 15 * 60 * 1000) {   // patient: 15 min
   }
 
   if (["FAILED", "EXPIRED", "CANCELLED"].includes(s.status)) {
-    console.error(`\nOrder terminal: ${s.status}. The on-chain transfer still succeeded — reconcile in the portal.`);
+    console.error(`\nOrder terminal: ${s.status}. This does not show whether a transfer was made: check for a tx hash on https://explorer.goat.network.`);
     process.exit(1);
   }
 
   await new Promise(r => setTimeout(r, 5000));
 }
 
-console.log("\nStill CHECKOUT_VERIFIED after 15 min. Transfer is on-chain and irreversible;");
-console.log("this is an indexer/reconciliation lag, not a payment failure.");
-console.log("Check portal → Orders / Order Reconciliation.");
+// An order status never proves a transfer. Only a tx hash visible on the explorer does.
+console.error(`\nNOT CONFIRMED after 15 min (last status: ${last ?? "never read"}).`);
+console.error("This does not show that a payment was made. Ask for the tx hash and check it on");
+console.error("https://explorer.goat.network before unlocking the session.");
+process.exit(1);
