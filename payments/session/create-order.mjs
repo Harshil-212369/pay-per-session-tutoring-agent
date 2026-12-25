@@ -13,6 +13,7 @@
 //
 // Orders expire. Create this immediately before handing the values to the payer.
 
+import { ethers } from "ethers";
 import { GoatX402Client } from "goatx402-sdk-server";
 
 const BASE_URL = process.env.GOATX402_API_URL || "https://flow-api.goat.network";
@@ -32,8 +33,10 @@ for (const [k, v] of Object.entries({
 })) if (!v) throw new Error(`Missing env: ${k}`);
 
 if (!FROM) throw new Error("Payer address required: node create-order.mjs 0x<payer> — this is the BUYER's wallet, not yours.");
-if (!/^0x[a-fA-F0-9]{40}$/.test(FROM)) throw new Error(`Not a valid address: ${FROM}`);
+// isAddress also verifies the EIP-55 checksum, which catches a mistyped mixed-case address.
+if (!/^0x[a-fA-F0-9]{40}$/.test(FROM) || !ethers.isAddress(FROM)) throw new Error(`Not a valid address: ${FROM}`);
 if (FROM.toLowerCase() === WALLET_A.toLowerCase()) throw new Error("Payer equals merchant. A merchant cannot buy from itself. STOP.");
+if (!/^\d+$/.test(AMOUNT)) throw new Error(`amountWei must be a whole number of base units (1000000 = 1 USDC.e), got: ${AMOUNT}`);
 
 const client = new GoatX402Client({
   baseUrl:   BASE_URL,
