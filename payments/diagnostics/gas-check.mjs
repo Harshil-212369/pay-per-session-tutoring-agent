@@ -65,5 +65,6 @@ const headroom = Number(gasWei * 100n / total) / 100;
 console.log(gasWei >= total
   ? `PASS — ${headroom.toFixed(2)}x headroom. Proceed.`
   : `FAIL — short by ${btc(total - gasWei)} BTC. Request top-up before spending.`);
+if (gasWei < total) process.exitCode = 1;
 
   

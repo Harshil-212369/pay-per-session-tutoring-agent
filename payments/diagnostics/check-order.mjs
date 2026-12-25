@@ -5,12 +5,16 @@ import { GoatX402Client } from "goatx402-sdk-server";
 const orderId = process.argv[2];
 if (!orderId) { console.error("usage: node check-order.mjs <orderId>"); process.exit(1); }
 
+for (const k of ["GOATX402_API_KEY", "GOATX402_API_SECRET"])
+  if (!process.env[k]) throw new Error(`Missing env: ${k}`);
+
 const client = new GoatX402Client({
   baseUrl:   process.env.GOATX402_API_URL || "https://flow-api.goat.network",
   apiKey:    process.env.GOATX402_API_KEY,
   apiSecret: process.env.GOATX402_API_SECRET,
 });
 
+const PERMANENT = [400, 401, 403, 404];
 const t0 = Date.now();
 let last = null;
 
@@ -19,6 +23,11 @@ while (Date.now() - t0 < 15 * 60 * 1000) {   // patient: 15 min
   try {
     s = await client.getOrderStatus(orderId);
   } catch (e) {
+    // Bad request, bad credentials or unknown order: waiting will not change the answer.
+    if (PERMANENT.includes(e.status)) {
+      console.error(`Cannot read order ${orderId}: HTTP ${e.status} ${e.message}`);
+      process.exit(1);
+    }
     console.log(`  [${((Date.now()-t0)/1000).toFixed(0)}s] poll error: ${e.message} — retrying`);
     await new Promise(r => setTimeout(r, 5000));
     continue;
@@ -30,7 +39,15 @@ while (Date.now() - t0 < 15 * 60 * 1000) {   // patient: 15 min
   }
 
   if (s.status === "PAYMENT_CONFIRMED" || s.status === "INVOICED") {
-    const signed = await client.getOrderProof(orderId);
+    let signed;
+    try {
+      signed = await client.getOrderProof(orderId);
+    } catch (e) {
+      console.log(`  order is ${s.status}, but its proof could not be read: ${e.message}`);
+      if (PERMANENT.includes(e.status)) process.exit(1);
+      await new Promise(r => setTimeout(r, 5000));
+      continue;
+    }
     console.log(`\n═══ x402 PAYMENT CONFIRMED ═══`);
     console.table({
       orderId:  s.orderId,

@@ -21,6 +21,8 @@
 
   try {
     const m = await client.getMerchant(MERCHANT_ID);
+    // The SDK turns a non-JSON 200 (maintenance page, proxy) into an empty merchant.
+    if (!m.merchantId) throw new Error(`response from ${BASE_URL} is not a merchant record`);
 
     console.log('supportedTokens:', JSON.stringify(m.supportedTokens, null, 2));
 
@@ -33,8 +35,10 @@
     console.log(usdcE
       ? 'USDC.e on chain 2345: configured ✓ — payment-ready'
       : 'USDC.e on chain 2345: MISSING — add it under portal → Settings');
+    if (!usdcE) process.exitCode = 1;
   } catch (err) {
     // GoatX402Error carries .status — 404 typically = not approved/listed yet.
     console.error(`NOT retrievable (status ${err?.status ?? '?'}): ${err?.message ?? err}`);
     console.error('→ If 404: not yet approved. Confirm in portal + ping t.me/goatbuilderhub.');
+    process.exitCode = 1;
   }
