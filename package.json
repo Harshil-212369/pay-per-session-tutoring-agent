@@ -5,6 +5,7 @@
   "type": "module",
   "license": "MIT",
   "scripts": {
+    "test": "node --test test/*.test.mjs",
     "scan": "bash scripts/scan-secrets.sh",
     "balance": "node payments/diagnostics/balance-check.mjs",
     "gas": "node payments/diagnostics/gas-check.mjs",

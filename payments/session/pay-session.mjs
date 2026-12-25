@@ -19,6 +19,7 @@ const POLL_MS        = 3_000;
 const ERC20 = [
   "function transfer(address,uint256) returns (bool)",
   "function balanceOf(address) view returns (uint256)",
+  "function decimals() view returns (uint8)",
 ];
 
 const KEY_B  = process.env.STUDENT_PRIVATE_KEY;
@@ -50,6 +51,8 @@ if (ADDR_A.toLowerCase() === ADDR_B.toLowerCase())
 
 const gasB  = await provider.getBalance(ADDR_B);
 const usdcB = await usdc.balanceOf(ADDR_B);
+const decimals = await usdc.decimals();
+if (decimals !== 6n)                   throw new Error(`USDC.e reports ${decimals} decimals, expected 6. Amounts would be wrong. STOP.`);
 if (gasB === 0n)                       throw new Error("B has no gas.");
 if (usdcB < BigInt(AMOUNT_WEI))        throw new Error(`B has ${usd(usdcB)} USDC.e, needs ${usd(AMOUNT_WEI)}.`);
 
@@ -98,7 +101,12 @@ if (!process.argv.includes("--confirm")) {
 }
 if (overCap) {
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-  const ans = await rl.question(`\nType CONFIRM PAYMENT to send ${usd(AMOUNT_WEI)} USDC.e to ${order.payToAddress}: `);
+  // question() never settles if stdin closes first (no terminal attached); treat that as "no".
+  const closed = new Promise((resolve) => rl.once("close", () => resolve("")));
+  const ans = await Promise.race([
+    rl.question(`\nType CONFIRM PAYMENT to send ${usd(AMOUNT_WEI)} USDC.e to ${order.payToAddress}: `),
+    closed,
+  ]);
   rl.close();
   if (ans.trim() !== "CONFIRM PAYMENT") {
     console.log("Aborted by user. Cancelling order…");
@@ -107,25 +115,50 @@ if (overCap) {
   }
 }
 
+// The prompt can sit open longer than the order lives. Never pay an order that is already dead.
+if (order.expiresAt && Date.now() >= order.expiresAt * 1000) {
+  console.error(`\nOrder ${order.orderId} expired before payment. Nothing was sent. Run again for a new order.`);
+  process.exit(1);
+}
+
+/**
+ * Poll until the order settles. Used instead of the SDK's waitForConfirmation, which does
+ * not stop on INVOICED and gives up on the first failed request.
+ */
+async function waitForSettlement(orderId) {
+  const t0 = Date.now();
+  let last = null;
+  while (Date.now() - t0 < TIMEOUT_MS) {
+    const elapsed = ((Date.now() - t0) / 1000).toFixed(0);
+    try {
+      const o = await client.getOrderStatus(orderId);
+      if (o.status !== last) console.log(`      [${elapsed}s] status → ${o.status}`);
+      last = o.status;
+      if (["PAYMENT_CONFIRMED", "INVOICED"].includes(o.status)) return o;
+      if (["FAILED", "EXPIRED", "CANCELLED"].includes(o.status))
+        throw Object.assign(new Error(`settled in unexpected state: ${o.status}`), { terminal: true });
+    } catch (e) {
+      if (e.terminal) throw e;
+      console.log(`      [${elapsed}s] poll error: ${e.message} — retrying`);
+    }
+    await new Promise((r) => setTimeout(r, POLL_MS));
+  }
+  throw new Error(`Timeout waiting for order ${orderId} confirmation`);
+}
+
 // ───────── PAY ─────────
+let txHash = null; // set once the node accepts the transfer; decides what is safe to advise below
 try {
   console.log("\n[1/3] sending on-chain transfer…");
   const tx = await usdc.transfer(order.payToAddress, BigInt(order.amountWei));
+  txHash = tx.hash;
   console.log(`      ${tx.hash}`);
-  const rc = await tx.wait();
+  const rc = await tx.wait(1, TIMEOUT_MS);
   if (rc.status !== 1) throw new Error("transfer REVERTED on-chain");
   console.log(`      mined block ${rc.blockNumber}`);
 
   console.log("\n[2/3] settling via x402 — polling for confirmation…");
-  const t0 = Date.now();
-  const proof = await client.waitForConfirmation(order.orderId, {
-    timeout:  TIMEOUT_MS,
-    interval: POLL_MS,
-    onStatusChange: (s) => console.log(`      [${((Date.now()-t0)/1000).toFixed(0)}s] status → ${s}`),
-  });
-
-  if (proof.status !== "PAYMENT_CONFIRMED" && proof.status !== "INVOICED")
-    throw new Error(`settled in unexpected state: ${proof.status}`);
+  const proof = await waitForSettlement(order.orderId);
 
   console.log("\n[3/3] fetching on-chain proof…");
   const signed = await client.getOrderProof(order.orderId);
@@ -146,17 +179,20 @@ try {
 
 } catch (err) {
   // Rubric: catch timeouts/errors and EXPLAIN. Never crash silently.
-  console.error(`\n─── PAYMENT DID NOT COMPLETE ───`);
+  const reverted = err.receipt?.status === 0; // ethers' wait() throws on a revert, receipt attached
+  const inFlight = txHash && !reverted;
+  console.error(inFlight ? `\n─── TRANSFER SENT, CONFIRMATION INCOMPLETE ───` : `\n─── PAYMENT DID NOT COMPLETE ───`);
   console.error(`reason: ${err.message}`);
   let status = "unknown";
   try { status = (await client.getOrderStatus(order.orderId)).status; } catch {}
   console.error(`order ${order.orderId} is currently: ${status}`);
   console.error(
-    status === "CHECKOUT_VERIFIED"
-      ? "The transfer may not have been indexed yet. Re-run getOrderStatus in ~30s before retrying — do NOT send a second transfer."
-      : status === "EXPIRED"
-      ? "Order expired. Create a new one."
-      : "Check the explorer for the transfer, then reconcile in the merchant portal."
+    inFlight
+      ? `Transfer ${txHash} was broadcast. Do NOT send a second transfer.\n` +
+        "Look it up on https://explorer.goat.network, then reconcile in the merchant portal."
+      : reverted
+      ? `Transfer ${txHash} reverted: no USDC.e moved. Fix the cause before paying again.`
+      : "No transfer was accepted by the RPC node. Check the payer wallet on https://explorer.goat.network before retrying."
   );
   process.exit(1);
 }
